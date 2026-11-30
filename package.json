@@ -1,0 +1,54 @@
+{
+  "name": "depkill",
+  "version": "0.1.0",
+  "description": "Delete your dependencies. Prove nothing broke. Record how an npm package behaves, replay it against your local replacement, gate the removal.",
+  "keywords": [
+    "dependencies",
+    "npm",
+    "supply-chain",
+    "security",
+    "node_modules",
+    "cli",
+    "ai-agents",
+    "claude-code",
+    "agents-md",
+    "e18e",
+    "debloat"
+  ],
+  "homepage": "https://github.com/feritcemkahraman/depkill#readme",
+  "bugs": {
+    "url": "https://github.com/feritcemkahraman/depkill/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/feritcemkahraman/depkill.git"
+  },
+  "type": "module",
+  "bin": {
+    "depkill": "dist/src/cli.js"
+  },
+  "files": [
+    "dist/src",
+    "skills",
+    "data",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "test": "tsc -p . && node scripts/run-tests.mjs",
+    "prepack": "npm run clean && npm run build",
+    "prepublishOnly": "npm test"
+  },
+  "author": "Ferit Cem (https://github.com/feritcemkahraman)",
+  "license": "MIT",
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^20",
+    "typescript": "^5"
+  }
+}

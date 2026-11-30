@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-labelledby="depkill-title depkill-desc" font-family="system-ui, -apple-system, &apos;Segoe UI&apos;, Roboto, &apos;Helvetica Neue&apos;, Arial, sans-serif">
+<title id="depkill-title">depkill: Removed 3 dependencies from express</title>
+<desc id="depkill-desc">Removed 3 dependencies from express: content-disposition, cookie-signature (still via cookie-parser (dev, 1.0.6)), merge-descriptors. packages 403 → 400 (−3); node_modules 43.5 MB → 43.5 MB (−57 KB); install scripts 0 → 0 (±0); maintainers you trust 272 → 272 (±0). Proven by 74 real-usage cases (0 call-site, 74 agent-written) + 0 generated + 180 fresh holdout cases · gate passed · typecheck skipped.</desc>
+<rect width="1200" height="675" fill="#0d1117"/>
+<rect width="1200" height="6" fill="#3fb950"/>
+<rect x="40" y="222" width="1120" height="226" rx="16" fill="#161b22"/>
+<text x="64" y="92" font-size="30" font-weight="700" fill="#ff7b72">depkill</text>
+<text x="1136" y="92" text-anchor="end" font-size="20" fill="#8b949e" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, &apos;Liberation Mono&apos;, monospace">npx depkill</text>
+<text x="64" y="166" font-size="56" font-weight="700" fill="#e6edf3">Removed 3 dependencies</text>
+<text x="64" y="204" font-size="22" fill="#8b949e">express</text>
+<text x="64" y="262" font-size="18" fill="#8b949e" letter-spacing="1">packages</text><text x="64" y="310" font-size="40" font-weight="700" fill="#e6edf3">403 → 400<tspan fill="#3fb950" font-size="28" font-weight="600"> −3</tspan></text>
+<text x="600" y="262" font-size="18" fill="#8b949e" letter-spacing="1">node_modules</text><text x="600" y="310" font-size="40" font-weight="700" fill="#e6edf3">43.5 MB → 43.5 MB<tspan fill="#3fb950" font-size="28" font-weight="600"> −57 KB</tspan></text>
+<text x="64" y="366" font-size="18" fill="#8b949e" letter-spacing="1">install scripts</text><text x="64" y="414" font-size="40" font-weight="700" fill="#e6edf3">0 → 0<tspan fill="#8b949e" font-size="28" font-weight="600"> ±0</tspan></text>
+<text x="600" y="366" font-size="18" fill="#8b949e" letter-spacing="1">maintainers you trust</text><text x="600" y="414" font-size="40" font-weight="700" fill="#e6edf3">272 → 272<tspan fill="#8b949e" font-size="28" font-weight="600"> ±0</tspan></text>
+<text x="64" y="506" font-size="16" fill="#8b949e" letter-spacing="2">REMOVED</text>
+<text x="64" y="532" font-size="20" fill="#e6edf3">• content-disposition</text><text x="64" y="558" font-size="20" fill="#e6edf3" textLength="520" lengthAdjust="spacingAndGlyphs">• cookie-signature<tspan dx="10" fill="#8b949e">still via cookie-parser (dev, 1.0.6)</tspan></text><text x="64" y="584" font-size="20" fill="#e6edf3">• merge-descriptors</text>
+<text x="64" y="646" font-size="17" fill="#8b949e" textLength="1072" lengthAdjust="spacingAndGlyphs">Proven by 74 real-usage cases (0 call-site, 74 agent-written) + 0 generated + 180 fresh holdout cases · gate passed · typecheck skipped</text>
+</svg>
