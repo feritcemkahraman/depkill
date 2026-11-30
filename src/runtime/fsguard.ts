@@ -31,7 +31,7 @@ export const FS_PATH_RULES: Record<string, FsPathRule> = Object.fromEntries(Obje
   readlink: read, realpath: read, stat: read, statfs: read, watch: read, watchFile: read, unwatchFile: read,
   createReadStream: read, openAsBlob: read,
   appendFile: write, chmod: write, chown: write, lchmod: write, lchown: write, lutimes: write, mkdir: write,
-  mkdtemp: write, rm: write, rmdir: write, truncate: write, unlink: write, utimes: write, writeFile: write,
+  mkdtemp: write, mkdtempDisposable: write, rm: write, rmdir: write, truncate: write, unlink: write, utimes: write, writeFile: write,
   createWriteStream: write,
   copyFile: copy, cp: copy, link: copy, symlink: copy, rename: move,
 }).flatMap(([name, rule]) => [[name, rule], [`${name}Sync`, rule]]));
@@ -74,6 +74,8 @@ function captureIntrinsics() {
     relative: path.relative,
     isAbsolute: path.isAbsolute,
     dirname: path.dirname,
+    basename: path.basename,
+    join: path.join,
     cwd: process.cwd,
     realpath: fs.realpathSync.native,
     fsConstants: fs.constants,
@@ -103,10 +105,19 @@ export function guardFs(root: string, allowed: string[]): void {
   const $ = captureIntrinsics();
   const fold = (value: string): string => (FOLD_CASE ? $.apply($.toLowerCase, value, []) as string : value);
   const real = (value: string): string => {
-    try {
-      return $.realpath(value) as string;
-    } catch {
-      return value;
+    let cur = value;
+    let suffix = '';
+    for (;;) {
+      try {
+        const base = $.realpath(cur) as string;
+        return suffix === '' ? base : $.join(base, suffix);
+      } catch {
+        const parent = $.dirname(cur);
+        if (parent === cur) return value;
+        const part = $.basename(cur);
+        suffix = suffix === '' ? part : $.join(part, suffix);
+        cur = parent;
+      }
     }
   };
   const fail = (message: string): never => {

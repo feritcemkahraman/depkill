@@ -1,5 +1,6 @@
 # depkill
 
+[![CI](https://github.com/feritcemkahraman/depkill/actions/workflows/ci.yml/badge.svg)](https://github.com/feritcemkahraman/depkill/actions/workflows/ci.yml)
 [![Node >=20](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](package.json)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](package.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)

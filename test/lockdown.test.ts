@@ -101,6 +101,8 @@ test('R40: every fs and fs.promises function is classified (path rule, fd-only o
     }
   }
   assert.deepEqual(unclassified, []);
+  assert.deepEqual(FS_PATH_RULES.mkdtempDisposable, [[0, 'write']]);
+  assert.deepEqual(FS_PATH_RULES.mkdtempDisposableSync, [[0, 'write']]);
 });
 
 test('R40: every path argument of every fs function is guarded, for reads and writes (in the replay child)', async () => {

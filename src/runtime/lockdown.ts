@@ -60,6 +60,7 @@ interface CjsInternals {
   _resolveFilename(request: string, parent: unknown, isMain: boolean): string;
   prototype: { require(id: string): unknown; _compile(content: string, filename: string, ...rest: unknown[]): unknown };
   registerHooks?: (hooks: { resolve: (specifier: string, context: unknown, next: (s: string, c?: unknown) => { url: string }) => { url: string } }) => unknown;
+  register?: (specifier: string, parentURL: string | URL, options?: { data?: unknown }) => void;
 }
 
 /** Locks down this process for replaying the replacement at `targetPath`. */
@@ -74,6 +75,37 @@ export function lockDownForReplacement(targetPath: string, root: string = proces
   const isTarget = (file: string): boolean => files.has(fold(file));
 
   const cjs = Module as unknown as CjsInternals;
+  if (typeof cjs.registerHooks === 'function') {
+    cjs.registerHooks({
+      resolve(specifier, context, next) {
+        if (isBuiltin(specifier)) {
+          if (isDeniedBuiltin(specifier)) deny(`"${specifier}"`);
+          return next(specifier, context);
+        }
+        let result: { url: string };
+        try {
+          result = next(specifier, context);
+        } catch {
+          return deny(`"${specifier}"`);
+        }
+        if (result.url.startsWith('node:')) {
+          if (isDeniedBuiltin(result.url)) deny(`"${specifier}"`);
+          return result;
+        }
+        if (!urls.has(fold(result.url))) deny(`"${specifier}"`);
+        return result;
+      },
+    });
+  } else if (typeof cjs.register === 'function') {
+    cjs.register('./esm-hooks.js', import.meta.url, {
+      data: {
+        urls: [...urls],
+        allowedBuiltins: [...ALLOWED_BUILTINS],
+        foldCase: process.platform === 'win32' || process.platform === 'darwin',
+      },
+    });
+  }
+
   const originalLoad = cjs._load;
   const originalResolve = cjs._resolveFilename;
   const originalRequire = cjs.prototype.require;
@@ -111,29 +143,6 @@ export function lockDownForReplacement(targetPath: string, root: string = proces
     compiled = true;
     return originalCompile.call(this, content, filename, ...rest);
   });
-
-  if (typeof cjs.registerHooks === 'function') {
-    cjs.registerHooks({
-      resolve(specifier, context, next) {
-        if (isBuiltin(specifier)) {
-          if (isDeniedBuiltin(specifier)) deny(`"${specifier}"`);
-          return next(specifier, context);
-        }
-        let result: { url: string };
-        try {
-          result = next(specifier, context);
-        } catch {
-          return deny(`"${specifier}"`);
-        }
-        if (result.url.startsWith('node:')) {
-          if (isDeniedBuiltin(result.url)) deny(`"${specifier}"`);
-          return result;
-        }
-        if (!urls.has(fold(result.url))) deny(`"${specifier}"`);
-        return result;
-      },
-    });
-  }
 
   const originalGetBuiltin = (process as { getBuiltinModule?: (id: string) => unknown }).getBuiltinModule;
   if (typeof originalGetBuiltin === 'function') {
