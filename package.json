@@ -1,6 +1,6 @@
 {
   "name": "depkill",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Delete your dependencies. Prove nothing broke. Record how an npm package behaves, replay it against your local replacement, gate the removal.",
   "keywords": [
     "dependencies",

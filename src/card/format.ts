@@ -156,11 +156,11 @@ export function ungatedCaveat(input: CardInput): string | null {
   return `Totals also include ${plural(names.length, 'removal', 'removals')} without a depkill gate: ${shown}`;
 }
 
-/** I1: `Totals also include {k} dependency change(s) not made by depkill (upgrades/additions)`, or null. */
+/** I1: `Totals also include {k} dependency change(s) not made by depkill (additions/removals/version changes)`, or null. */
 export function driftCaveat(input: CardInput): string | null {
   const drift = input.drift ?? [];
   if (drift.length === 0) return null;
-  return `Totals also include ${plural(drift.length, 'dependency change', 'dependency changes')} not made by depkill (upgrades/additions)`;
+  return `Totals also include ${plural(drift.length, 'dependency change', 'dependency changes')} not made by depkill (additions/removals/version changes)`;
 }
 
 /** `−23 deps` / `−1 dep`. */

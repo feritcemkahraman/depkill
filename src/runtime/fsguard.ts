@@ -187,8 +187,8 @@ export function guardFs(root: string, allowed: string[]): void {
   };
 
   const WRITE_OPEN_FLAGS = $.fsConstants.O_WRONLY | $.fsConstants.O_RDWR | $.fsConstants.O_CREAT | $.fsConstants.O_TRUNC | $.fsConstants.O_APPEND;
-  const assertReadOnlyOpen = (flags: unknown): void => {
-    if (flags === undefined) return;
+  const assertReadOnlyOpen = (flags: unknown, allowCallback: boolean): void => {
+    if (flags === undefined || (allowCallback && typeof flags === 'function')) return;
     if (typeof flags === 'string') {
       if (flags === 'r' || flags === 'rs' || flags === 'sr') return;
       fail('writing is not allowed');
@@ -202,7 +202,7 @@ export function guardFs(root: string, allowed: string[]): void {
    * was checked). m1: all write operations (and non-read open flags) are denied even inside the project root.
    */
   const checkArgs = (name: string, rule: FsPathRule, args: unknown[]): void => {
-    if (name === 'open' || name === 'openSync') assertReadOnlyOpen(args[1]);
+    if (name === 'open' || name === 'openSync') assertReadOnlyOpen(args[1], name === 'open');
     const isSymlink = name === 'symlink' || name === 'symlinkSync';
     let linkDir: string | undefined;
     let writes = false;

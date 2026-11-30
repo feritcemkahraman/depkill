@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { main } from '../src/cli.js';
-import { casesGeneratedCheck, casesRealCheck, computeGateFingerprint, dependencyChecks, holdoutFingerprint, holdoutSeedFor, renderGate, runGate, runShell, typecheckCheck } from '../src/gate.js';
+import { casesGeneratedCheck, casesRealCheck, computeGateFingerprint, dependencyChecks, holdoutFingerprint, holdoutSeedFor, isCoveredByFiles, renderGate, runGate, runShell, shipsCheck, typecheckCheck } from '../src/gate.js';
 import { generateHoldoutInputs } from '../src/holdout/perturb.js';
 import { holdoutCheck } from '../src/gate/holdout.js';
 import { detectProject } from '../src/project.js';
@@ -659,4 +659,36 @@ test('m2 & I5: wired fails when replacement is unimported; ships fails when publ
   const shipped = await runGate({ ...detectProject(root), ts: typescript }, PAD, { skipTests: true });
   assert.equal(check(shipped, 'ships').status, 'pass');
   assert.equal(shipped.pass, true);
+});
+
+test('ships: handles directory globs like lib/* and always-shipped main/bin', () => {
+  assert.equal(isCoveredByFiles('lib/vendor/foo.js', ['lib/*']), true);
+  assert.equal(isCoveredByFiles('lib/vendor/foo.js', ['lib/*.js']), false);
+  assert.equal(isCoveredByFiles('lib/vendor/foo.js', ['lib/*', '!lib/vendor/*']), false);
+
+  const root = fixtureCopy();
+  const baseProject = detectProject(root);
+  const files = { root: join(root, 'src', 'vendor', 'r.js'), subpaths: {} };
+  const importers = new Map([['src/vendor/r.js', ['index.js']]]);
+
+  const mainFail = shipsCheck(
+    { ...baseProject, pkg: { ...baseProject.pkg, main: 'index.js', files: ['dist/'] } },
+    files,
+    importers,
+  );
+  assert.equal(mainFail.status, 'fail');
+
+  const globPass = shipsCheck(
+    { ...baseProject, pkg: { ...baseProject.pkg, main: 'index.js', files: ['dist/', 'src/*'] } },
+    files,
+    importers,
+  );
+  assert.equal(globPass.status, 'pass');
+
+  const binPass = shipsCheck(
+    { ...baseProject, pkg: { ...baseProject.pkg, main: 'index.js', bin: { cli: './src/vendor/r.js' }, files: ['dist/'] } },
+    files,
+    importers,
+  );
+  assert.equal(binPass.status, 'pass');
 });

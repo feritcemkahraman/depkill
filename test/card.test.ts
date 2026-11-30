@@ -248,9 +248,9 @@ test('I1: detectDrift flags upgrades and additions outside removed closures and 
 
   const withDrift = input({ drift });
   const svg = renderCard(withDrift);
-  assert.ok(svg.includes('Totals also include 2 dependency changes not made by depkill (upgrades/additions)'), svg);
+  assert.ok(svg.includes('Totals also include 2 dependency changes not made by depkill (additions/removals/version changes)'), svg);
   const md = renderReport(withDrift);
-  assert.match(md, /Totals also include 2 dependency changes not made by depkill \(upgrades\/additions\)/);
+  assert.match(md, /Totals also include 2 dependency changes not made by depkill \(additions\/removals\/version changes\)/);
   assert.match(md, /- `\+extra@0\.1\.0`/);
   assert.match(md, /- `express: 4\.18\.0 → 4\.19\.0`/);
 });

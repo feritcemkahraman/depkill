@@ -227,6 +227,8 @@ test('m1: fs guard denies all writes inside the project root when --permission i
     '  }',
     '  try { await fs.promises.writeFile(target, "x"); unguarded.push("promises.writeFile"); } catch (e) { if (!/depkill sandbox/.test(e.message)) unguarded.push("promises.writeFile: " + e.message); }',
     '  try { const h = await fs.promises.open(target, "w"); await h.close(); unguarded.push("promises.open"); } catch (e) { if (!/depkill sandbox/.test(e.message)) unguarded.push("promises.open: " + e.message); }',
+    '  try { fs.open(existing, "w", () => {}); unguarded.push("openW"); } catch (e) { if (!/depkill sandbox/.test(e.message)) unguarded.push("openW: " + e.message); }',
+    '  await new Promise((res) => fs.open(existing, (err, fd) => { if (err || typeof fd !== "number") unguarded.push("open2arg"); if (typeof fd === "number") fs.closeSync(fd); res(); }));',
     "  const ok = fs.readFileSync(existing, 'utf8');",
     '  return { unguarded, ok };',
     '};',

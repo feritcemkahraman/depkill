@@ -290,6 +290,8 @@ function globToRegExp(pattern: string): RegExp {
 /** Whether `rel` (root-relative `/`) is included by an npm `package.json` `files` array. */
 export function isCoveredByFiles(rel: string, files: unknown[]): boolean {
   const norm = rel.replace(/^\.?\//, '');
+  const parts = norm.split('/');
+  const prefixes = parts.map((_, i) => parts.slice(0, i + 1).join('/'));
   let included = false;
   for (const entry of files) {
     if (typeof entry !== 'string') continue;
@@ -299,21 +301,42 @@ export function isCoveredByFiles(rel: string, files: unknown[]): boolean {
     if (negate) pat = pat.slice(1);
     pat = pat.replace(/^\.?\//, '').replace(/\/+$/, '');
     if (pat === '') continue;
-    const matched = pat.includes('*') || pat.includes('?')
-      ? globToRegExp(pat).test(norm)
-      : norm === pat || norm.startsWith(`${pat}/`);
+    let matched: boolean;
+    if (pat.includes('*') || pat.includes('?')) {
+      const re = globToRegExp(pat);
+      matched = prefixes.some((p) => re.test(p));
+    } else {
+      matched = norm === pat || norm.startsWith(`${pat}/`);
+    }
     if (matched) included = !negate;
   }
   return included;
+}
+
+function alwaysShippedFiles(pkg: PackageJson): Set<string> {
+  const out = new Set<string>();
+  const add = (value: unknown): void => {
+    if (typeof value !== 'string') return;
+    const norm = value.trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '');
+    if (norm !== '') out.add(norm);
+  };
+  add(pkg.main);
+  if (typeof pkg.bin === 'string') add(pkg.bin);
+  else if (pkg.bin && typeof pkg.bin === 'object') {
+    for (const v of Object.values(pkg.bin)) add(v);
+  }
+  return out;
 }
 
 /** `ships`: when `package.json` declares `files`, a replacement imported by a shipped file must also ship. */
 export function shipsCheck(project: ProjectInfo, files: ReplacementFiles, importers: Map<string, string[]>): GateCheck {
   if (!Array.isArray(project.pkg.files)) return skipped('ships', 'no files field in package.json');
   const entries = project.pkg.files;
+  const always = alwaysShippedFiles(project.pkg);
+  const isShipped = (rel: string): boolean => always.has(rel) || isCoveredByFiles(rel, entries);
   const targets = [...new Set([files.root, ...Object.values(files.subpaths)])].map((f) => relPath(project.root, f));
-  const unshipped = targets.filter((rel) => !isCoveredByFiles(rel, entries)
-    && (importers.get(rel) ?? []).some((imp) => isCoveredByFiles(imp, entries)));
+  const unshipped = targets.filter((rel) => !isShipped(rel)
+    && (importers.get(rel) ?? []).some((imp) => isShipped(imp)));
   if (unshipped.length > 0) {
     return fail('ships', unshipped.map((rel) => `replacement ${rel} is not included in package.json files; it won't be published`).join('\n'));
   }
