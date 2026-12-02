@@ -31,7 +31,7 @@ export const FS_PATH_RULES: Record<string, FsPathRule> = Object.fromEntries(Obje
   readlink: read, realpath: read, stat: read, statfs: read, watch: read, watchFile: read, unwatchFile: read,
   createReadStream: read, openAsBlob: read,
   appendFile: write, chmod: write, chown: write, lchmod: write, lchown: write, lutimes: write, mkdir: write,
-  mkdtemp: write, mkdtempDisposable: write, rm: write, rmdir: write, truncate: write, unlink: write, utimes: write, writeFile: write,
+  mkdtemp: write, mkdtempDisposable: write, mkstemp: write, rm: write, rmdir: write, truncate: write, unlink: write, utimes: write, writeFile: write,
   createWriteStream: write,
   copyFile: copy, cp: copy, link: copy, symlink: copy, rename: move,
 }).flatMap(([name, rule]) => [[name, rule], [`${name}Sync`, rule]]));
