@@ -7,7 +7,7 @@ removed only when `npx depkill gate <pkg>` passes. `<pkg-safe>` = package name w
    packages whose exports return functions or objects with behavior (middleware factories, plugins, clients) and
    never pick `unsupported`. `unused` packages are simply uninstalled (if uninstalled after the first `depkill record`,
    the card names them as removals without a gate). Prefer a platform API listed under `Alternatives`.
-2. `npx depkill record <pkg>` (package still installed). Read the call sites and `.depkill/<pkg-safe>/cases.jsonl`.
+2. `npx depkill record <pkg>` (package still installed; add `--from-tests` to capture real runtime arguments while running the project's tests). Read the call sites and `.depkill/<pkg-safe>/cases.jsonl`.
    If cases are thin or record says `no inputs for <id>`, write realistic argument lists to
    `.depkill/<pkg-safe>/inputs.mjs` and record again:
    `export default { '#default': [['5', 3, '0']], '#name': [['foo-bar']], '/sub#default': [[{ a: 1 }, 'a']] };`
@@ -35,7 +35,8 @@ removed only when `npx depkill gate <pkg>` passes. `<pkg-safe>` = package name w
    the replacement correct in general; never special-case those inputs. Use `--skip-tests` only when the user
    explicitly asks, never to get past a failing test (the card discloses skipped tests or holdout).
 6. Repeat if asked; finish with `npx depkill card` (needs at least one passed gate) and show the user
-   `.depkill/card.svg` and `.depkill/report.md`. If the project's linter or test runner scans dot-folders (e.g.
+   `.depkill/card.svg` and `.depkill/report.md`. Projects can run `npx depkill verify` in CI to re-verify all gated
+   replacements against their pinned `cases.jsonl` fixtures. If the project's linter or test runner scans dot-folders (e.g.
    ESLint flat config), add `.depkill/` to its ignores.
 
 Hard rules for replacements: never copy the package source; never import the package, other packages or relative

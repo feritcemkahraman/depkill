@@ -12,6 +12,7 @@ import { runRecord } from './record.js';
 import { renderScan, runScan } from './scan.js';
 import { DepkillError } from './types.js';
 import { colorEnabled, terminalWidth } from './util/term.js';
+import { renderVerify, runVerify } from './verify.js';
 
 /** Flags accepted before or after any command. */
 export interface GlobalOptions {
@@ -69,31 +70,47 @@ function parseMaxGenerated(value: string | undefined): number {
   return Number(value);
 }
 
-/** `record <pkg> [--max-generated N]`. */
-function parseRecordArgs(args: string[]): { pkg: string; maxGenerated: number } {
+/** `record <pkg> [--max-generated N] [--from-tests] [--test-cmd "<cmd>"]`. */
+function parseRecordArgs(args: string[]): { pkg: string; maxGenerated: number; fromTests: boolean; testCmd?: string } {
   const positional: string[] = [];
   let maxGenerated = DEFAULT_MAX_GENERATED;
+  let fromTests = false;
+  let testCmd: string | undefined;
+  const setTestCmd = (value: string | undefined): void => {
+    if (value === undefined || value.trim() === '' || value.startsWith('--')) {
+      throw new DepkillError('--test-cmd needs a command, e.g. --test-cmd "npm run test:unit".');
+    }
+    testCmd = value;
+  };
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i]!;
     if (arg === '--max-generated') {
       maxGenerated = parseMaxGenerated(args[i + 1]);
       i += 1;
     } else if (arg.startsWith('--max-generated=')) maxGenerated = parseMaxGenerated(arg.slice('--max-generated='.length));
+    else if (arg === '--from-tests') fromTests = true;
+    else if (arg === '--test-cmd') {
+      setTestCmd(args[i + 1]);
+      i += 1;
+    } else if (arg.startsWith('--test-cmd=')) setTestCmd(arg.slice('--test-cmd='.length));
     else if (arg.startsWith('-')) throw new DepkillError(`Unknown option for record: ${arg}`);
     else positional.push(arg);
   }
-  if (positional.length !== 1) throw new DepkillError('Usage: depkill record <pkg> [--max-generated N]');
-  return { pkg: positional[0]!, maxGenerated };
+  if (positional.length !== 1) throw new DepkillError('Usage: depkill record <pkg> [--max-generated N] [--from-tests] [--test-cmd "<cmd>"]');
+  if (testCmd !== undefined && !fromTests) throw new DepkillError('--test-cmd requires --from-tests.');
+  return testCmd === undefined ? { pkg: positional[0]!, maxGenerated, fromTests } : { pkg: positional[0]!, maxGenerated, fromTests, testCmd };
 }
 
 const recordCommand: Command = {
   name: 'record',
-  usage: 'record <pkg> [--max-generated N]',
+  usage: 'record <pkg> [--max-generated N] [--from-tests] [--test-cmd "<cmd>"]',
   summary: 'Record how a dependency behaves on real and generated inputs',
   async run(args, globals) {
-    const { pkg, maxGenerated } = parseRecordArgs(args);
+    const { pkg, maxGenerated, fromTests, testCmd } = parseRecordArgs(args);
     // With --json, stdout carries only the JSON summary; progress goes to stderr.
-    const result = await runRecord(detectProject(globals.cwd), pkg, { maxGenerated, log: globals.json ? writeErr : writeOut });
+    const result = await runRecord(detectProject(globals.cwd), pkg, {
+      maxGenerated, fromTests, ...(testCmd === undefined ? {} : { testCmd }), log: globals.json ? writeErr : writeOut,
+    });
     if (globals.json) {
       const { summary, unsupported, cases } = result;
       writeOut(`${JSON.stringify({ pkg, total: cases.length, summary, unsupported }, null, 2)}\n`);
@@ -229,8 +246,22 @@ const initCommand: Command = {
   },
 };
 
+const verifyCommand: Command = {
+  name: 'verify',
+  usage: 'verify [pkg]',
+  summary: 'Re-verify gated removals against pinned cases (for CI); exit 1 on fail',
+  async run(args, globals) {
+    const unknown = args.find((a) => a.startsWith('-'));
+    if (unknown !== undefined) throw new DepkillError(`Unknown option for verify: ${unknown}`);
+    if (args.length > 1) throw new DepkillError('Usage: depkill verify [pkg]');
+    const result = await runVerify(detectProject(globals.cwd), args[0] === undefined ? {} : { pkg: args[0] });
+    writeOut(globals.json ? `${JSON.stringify(result, null, 2)}\n` : renderVerify(result, { color: colorEnabled(process.stdout) }));
+    return result.pass ? 0 : 1;
+  },
+};
+
 /** Registered subcommands; later commands append here. */
-export const commands: Command[] = [initCommand, scanCommand, recordCommand, checkCommand, gateCommand, cardCommand];
+export const commands: Command[] = [initCommand, scanCommand, recordCommand, checkCommand, gateCommand, verifyCommand, cardCommand];
 
 function version(): string {
   const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string };

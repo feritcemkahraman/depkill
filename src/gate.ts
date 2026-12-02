@@ -187,7 +187,7 @@ function readBaseline(project: ProjectInfo): PackageJson | null {
   }
 }
 
-function noImportsLeft(project: ProjectInfo, pkg: string): GateCheck {
+export function noImportsLeft(project: ProjectInfo, pkg: string): GateCheck {
   const sites = scanUsage(project, new Set([pkg]));
   if (sites.length === 0) return pass('no-imports-left', `no imports of ${pkg} left`);
   const where = sites.map((s) => `${s.file}:${s.line}`).join(', ');
@@ -477,7 +477,7 @@ function readRecordedExports(project: ProjectInfo, pkg: string): RecordedExports
 }
 
 /** Checks 1–2: replays the cases (runCheck, quietly) and judges real and generated cases separately. */
-async function caseChecks(project: ProjectInfo, pkg: string, cases: Case[]): Promise<{ checks: GateCheck[]; real: number; generated: number; accepted: number; sandboxed: boolean }> {
+export async function caseChecks(project: ProjectInfo, pkg: string, cases: Case[]): Promise<{ checks: GateCheck[]; real: number; generated: number; accepted: number; sandboxed: boolean }> {
   let result: CheckResult;
   try {
     result = await runCheck(project, pkg, { log: () => {} });

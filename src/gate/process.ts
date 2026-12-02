@@ -91,6 +91,6 @@ export function runProcess(command: string, args: string[], opts: ProcessOptions
 }
 
 /** `command` through the shell in `cwd`; see runProcess. */
-export function runShell(command: string, cwd: string, timeoutMs: number): Promise<ProcessResult> {
-  return runProcess(command, [], { cwd, timeoutMs, shell: true });
+export function runShell(command: string, cwd: string, timeoutMs: number, env?: Record<string, string>): Promise<ProcessResult> {
+  return runProcess(command, [], { cwd, timeoutMs, shell: true, ...(env === undefined ? {} : { env }) });
 }

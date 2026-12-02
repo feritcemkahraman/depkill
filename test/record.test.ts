@@ -275,3 +275,24 @@ test('record command: --json prints a summary object', async () => {
   assert.ok(parsed.total >= 1);
   assert.equal(parsed.summary.agent, 1);
 });
+
+test('record --from-tests captures runtime non-literal arguments from test execution', async () => {
+  const root = fixtureCopy();
+  writeFileSync(join(root, 'run-test.cjs'), [
+    "const padLeft = require('pad-left-lite');",
+    "const dynamic = ['dyn', 1].join('-');",
+    "const width = 4 + 3;",
+    "if (padLeft(dynamic, width, '.') !== '..dyn-1') throw new Error('unexpected');",
+    '',
+  ].join('\n'));
+  const lines: string[] = [];
+  const result = await runRecord({ ...detectProject(root), ts: typescript }, 'pad-left-lite', {
+    maxGenerated: 0,
+    fromTests: true,
+    testCmd: 'node run-test.cjs',
+    log: (text) => lines.push(text),
+  });
+  assert.match(lines.join(''), /Captured 1 real call-site inputs from tests/);
+  assert.ok(result.cases.some((c) => c.source === 'callsite' && JSON.stringify(c.args) === JSON.stringify(['dyn-1', 7, '.'])));
+  assert.equal((await run(['record', 'pad-left-lite', '--test-cmd', 'node run-test.cjs', '--cwd', root])).code, 2);
+});

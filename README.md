@@ -46,6 +46,7 @@ npx depkill record <pkg>              # record how <pkg> behaves in this project
 npx depkill check <pkg>               # replay the recorded cases against your replacement
 # rewire the imports, npm uninstall <pkg>
 npx depkill gate <pkg>                # the done rule: every check below must pass
+npx depkill verify [pkg]              # re-verify gated removals in CI from pinned cases
 npx depkill card                      # measured before/after card, badge and report
 ```
 
@@ -53,9 +54,10 @@ npx depkill card                      # measured before/after card, badge and re
 |---|---|
 | `init` | `--agent claude\|agents\|all` |
 | `scan` | |
-| `record <pkg>` | `--max-generated N` (type-generated cases per export, default 200) |
+| `record <pkg>` | `--max-generated N` (default 200), `--from-tests`, `--test-cmd "<cmd>"` |
 | `check <pkg>` | `--replacement <path>` (instead of `config.json`) |
 | `gate <pkg>` | `--test-cmd "<cmd>"`, `--skip-tests` |
+| `verify [pkg]` | Re-verifies all gated removals (or `<pkg>`) against pinned `cases.jsonl` in CI |
 | `card` | |
 
 Global options: `--cwd <dir>`, `--json` (machine-readable stdout), `--offline` (no npm registry requests; the

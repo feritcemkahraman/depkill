@@ -1,21 +1,31 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { runShell } from './gate/process.js';
 import { collectInputs } from './inputs.js';
 import { exportName } from './runtime/protocol.js';
 import { snapshotRuntime } from './holdout/snapshot.js';
 import { probeExports, runCases, type ChildTarget, type ExportKind } from './runner.js';
-import { DepkillError, type Case, type CaseSource, type PackageJson, type ProjectInfo } from './types.js';
+import { DepkillError, type Case, type CaseInput, type CaseSource, type Encoded, type PackageJson, type ProjectInfo } from './types.js';
 import { findPackageDir } from './util/exports.js';
 import { pkgSafe, readJson, stateDir, writeJson } from './util/fs.js';
 import { scanUsage } from './usage.js';
 
 const ORIGINAL_LIMIT_BYTES = 2 * 1024 * 1024;
 const SNAPSHOT_EXTENSIONS = new Set(['.js', '.cjs', '.mjs']);
+const CAPTURE_MAX = 200;
+const CAPTURE_TIMEOUT_MS = 120_000;
+const CAPTURE_HOOK = pathToFileURL(fileURLToPath(new URL('./runtime/capture.js', import.meta.url))).href;
 
 export interface RecordOptions {
   /** Cap on type-generated cases per export. */
   maxGenerated: number;
+  /** Capture real call arguments while running the project's test suite. */
+  fromTests?: boolean;
+  /** Override test command when `--from-tests` is used. */
+  testCmd?: string;
   /** Per-execution timeout passed to runCases. */
   caseTimeoutMs?: number;
   /** Human-readable progress output. Default: stdout. */
@@ -149,6 +159,64 @@ function report(pkg: string, version: string, result: RecordResult, missing: str
  * runnable after removal; meta.json `holdoutAvailable`/`holdoutReason` say whether it could be written).
  * DepkillError (exit 2) when `pkg` is not a direct dependency or there is nothing to record.
  */
+function resolveCaptureCommand(project: ProjectInfo, testCmd?: string): string {
+  if (testCmd !== undefined) return testCmd;
+  const script = project.pkg.scripts?.test;
+  if (script === undefined || script.trim() === '' || /Error:\s*no test specified/i.test(script)) {
+    throw new DepkillError('No test script in package.json; pass --test-cmd "<cmd>" with --from-tests.');
+  }
+  return 'npm test';
+}
+
+async function captureFromTests(
+  project: ProjectInfo,
+  pkg: string,
+  testCmd: string | undefined,
+  log: (text: string) => void,
+): Promise<CaseInput[]> {
+  const command = resolveCaptureCommand(project, testCmd);
+  const dir = mkdtempSync(join(tmpdir(), 'depkill-capture-'));
+  const file = join(dir, 'captured.jsonl');
+  const nodeOptions = [process.env.NODE_OPTIONS, `--import ${CAPTURE_HOOK}`].filter(Boolean).join(' ');
+  try {
+    const res = await runShell(command, project.root, CAPTURE_TIMEOUT_MS, {
+      NODE_OPTIONS: nodeOptions,
+      DEPKILL_CAPTURE_PKG: pkg,
+      DEPKILL_CAPTURE_FILE: file,
+      DEPKILL_CAPTURE_MAX: String(CAPTURE_MAX),
+    });
+    const captured: CaseInput[] = [];
+    const seen = new Set<string>();
+    if (existsSync(file)) {
+      for (const line of readFileSync(file, 'utf8').split('\n')) {
+        if (line.trim() === '' || captured.length >= CAPTURE_MAX) continue;
+        try {
+          const parsed = JSON.parse(line) as { exportId?: unknown; args?: unknown };
+          if (typeof parsed.exportId !== 'string' || !Array.isArray(parsed.args)) continue;
+          const key = `${parsed.exportId}\0${JSON.stringify(parsed.args)}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          captured.push({ id: `test-${captured.length + 1}`, exportId: parsed.exportId, source: 'callsite', args: parsed.args as Encoded[] });
+        } catch {
+          // ignore malformed line from concurrent child flush
+        }
+      }
+    }
+    if (res.timedOut || res.code !== 0) {
+      const why = res.timedOut ? 'timed out' : `exited ${res.code}`;
+      if (captured.length === 0) {
+        throw new DepkillError(`Test command ${why} and captured 0 calls for ${pkg}:\n${res.output}`);
+      }
+      log(`Warning: test command ${why}; kept ${captured.length} captured call-site inputs.\n`);
+    } else {
+      log(`Captured ${captured.length} real call-site inputs from tests\n`);
+    }
+    return captured;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 export async function runRecord(project: ProjectInfo, pkg: string, opts: RecordOptions): Promise<RecordResult> {
   const log = opts.log ?? ((text: string): void => { process.stdout.write(text); });
   const dir = stateDir(project.root, pkg);
@@ -161,11 +229,20 @@ export async function runRecord(project: ProjectInfo, pkg: string, opts: RecordO
   }
 
   const sites = scanUsage(project, new Set([pkg]));
-  const used = [...new Set(sites.flatMap((s) => s.exportIds))].sort();
+  const captured = opts.fromTests === true ? await captureFromTests(project, pkg, opts.testCmd, log) : [];
+  const used = [...new Set([...sites.flatMap((s) => s.exportIds), ...captured.map((c) => c.exportId)])].sort();
   const target: ChildTarget = { kind: 'package', name: pkg, resolveFrom: project.root };
   const runOptions = { caseTimeoutMs: opts.caseTimeoutMs, cwd: project.root };
   const exportKinds: Record<string, ExportKind> = await probeExports(target, used, runOptions);
-  const inputs = collectInputs(project, pkg, sites, { maxGenerated: opts.maxGenerated, exportKinds });
+  const collected = collectInputs(project, pkg, sites, { maxGenerated: opts.maxGenerated, exportKinds });
+  const inputs: CaseInput[] = [];
+  const seenInputs = new Set<string>();
+  for (const item of [...captured, ...collected]) {
+    const key = `${item.exportId}\0${JSON.stringify(item.args)}`;
+    if (seenInputs.has(key)) continue;
+    seenInputs.add(key);
+    inputs.push(item);
+  }
   if (inputs.length === 0) throw noInputsError(project, pkg, used);
 
   const cases = await runCases(target, inputs, runOptions);

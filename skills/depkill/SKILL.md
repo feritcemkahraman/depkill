@@ -25,7 +25,8 @@ All depkill state lives in `.depkill/` at the project root.
    - The scan's `Alternatives (module-replacements)` list names a platform API or lighter option when one
      exists: prefer it.
 
-2. **Record.** `npx depkill record <pkg>` (the package must still be installed).
+2. **Record.** `npx depkill record <pkg>` (the package must still be installed; pass `--from-tests` to also capture
+   real non-literal arguments observed while running the project's test suite).
    - Read the call sites and `.depkill/<pkg-safe>/cases.jsonl`: one case per line,
      `{ "id", "exportId", "source": "callsite" | "agent" | "generated", "args", "outcome" }`.
    - Export ids: `#default` (default export or the CommonJS `module.exports` function), `#name` (named export or
