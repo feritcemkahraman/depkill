@@ -34,7 +34,19 @@ export function collectWithTs(ts: TsModule, file: string, text: string, wanted: 
     const visit = (node: TS.Node): void => {
       if (ts.isIdentifier(node) && node !== binding && node.text === binding.text && isReference(node)) {
         const p = node.parent;
-        if (ts.isPropertyAccessExpression(p) && p.expression === node) use.props.add(p.name.text);
+        if (ts.isPropertyAccessExpression(p) && p.expression === node) {
+          if (p.name.text === 'default') {
+            if (ts.isPropertyAccessExpression(p.parent) && p.parent.expression === p) {
+              use.props.add(p.parent.name.text);
+              return;
+            }
+            if (ts.isVariableDeclaration(p.parent) && p.parent.initializer === p && ts.isIdentifier(p.parent.name)) {
+              for (const name of requireBindingNames(useOf(p.parent.name))) use.props.add(name);
+              return;
+            }
+          }
+          use.props.add(p.name.text);
+        }
         else if (ts.isElementAccessExpression(p) && p.expression === node && ts.isStringLiteralLike(p.argumentExpression)) {
           use.props.add(p.argumentExpression.text);
         } else if (ts.isCallExpression(p) && p.expression === node) use.called = true;

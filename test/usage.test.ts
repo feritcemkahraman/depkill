@@ -418,3 +418,30 @@ test('m7: scanUsage scans .vue, .svelte and .astro files with the fallback scann
     );
   });
 });
+
+test('ts: namespace default alias (import * as ns; const m = ns.default; m.merge()) resolves #merge', () => {
+  withTempDir((root) => {
+    writeFiles(root, {
+      'src/a.mjs': [
+        "import * as ns from 'cjs-ns';",
+        "import * as ns2 from 'cjs-ns-direct';",
+        "import * as ns3 from 'cjs-ns-call';",
+        'const m = ns.default;',
+        'm.merge(a, b);',
+        'ns2.default.merge(a, b);',
+        'const fn = ns3.default;',
+        'fn(1);',
+        '',
+      ].join('\n'),
+    });
+    const sites = scanUsage(tempProject(root, typescript), new Set(['cjs-ns', 'cjs-ns-direct', 'cjs-ns-call']));
+    assert.deepEqual(
+      sites.map((s) => ({ pkg: s.pkg, exportIds: s.exportIds })),
+      [
+        { pkg: 'cjs-ns', exportIds: ['#merge'] },
+        { pkg: 'cjs-ns-direct', exportIds: ['#merge'] },
+        { pkg: 'cjs-ns-call', exportIds: ['#default'] },
+      ],
+    );
+  });
+});
